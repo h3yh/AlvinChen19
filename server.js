@@ -1,6 +1,6 @@
 const express = require('express');
 const { Client, GatewayIntentBits: I } = require('discord.js');
-const app = express(), viewers = new Set();
+const app = express(), viewers = new Map();
 
 const bot = new Client({ intents: [I.Guilds, I.GuildMessages, I.MessageContent] });
 
@@ -26,17 +26,19 @@ function format(m) {
 }
 
 app.get('/messages', async (req, res) => {
+  const id = req.query.channel === '2' ? process.env.CHANNEL_ID_2 : process.env.CHANNEL_ID;
+
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Access-Control-Allow-Origin': '*'
   });
   res.flushHeaders();
-  viewers.add(res);
+  viewers.set(res, id);
   req.on('close', () => viewers.delete(res));
 
   // send recent history, oldest first
   try {
-    const channel = await bot.channels.fetch(process.env.CHANNEL_ID);
+    const channel = await bot.channels.fetch(id);
     const history = await channel.messages.fetch({ limit: 50 });
     [...history.values()].reverse().forEach(m => res.write(format(m)));
   } catch (err) {
@@ -45,9 +47,10 @@ app.get('/messages', async (req, res) => {
 });
 
 function send(m) {
-  if (m.channelId !== process.env.CHANNEL_ID) return;
   const line = format(m);
-  viewers.forEach(res => res.write(line));
+  viewers.forEach((id, res) => {
+    if (id === m.channelId) res.write(line);
+  });
 }
 
 bot.on('messageCreate', send);
