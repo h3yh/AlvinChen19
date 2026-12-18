@@ -16,10 +16,28 @@
         const SERVER = 'https://alvinchen19.onrender.com';
 
         new EventSource(SERVER + '/messages').onmessage = e => {
-            const { user, text } = JSON.parse(e.data);
-            const li = document.createElement('li');
-            li.textContent = `${user}: ${text}`;
-            document.getElementById('chat').append(li);
+            const { id, user, text, media = [] } = JSON.parse(e.data);
+            let li = document.getElementById(id);
+            if (!li) {
+                li = document.createElement('li');
+                li.id = id;
+                document.getElementById('chat').append(li);
+            }
+
+            const onlyLink = media.length && /^https?:\/\/\S+$/.test(text);
+            li.textContent = `${user}: ${onlyLink ? '' : text}`;
+
+            media.forEach(item => {
+                const el = document.createElement(item.video ? 'video' : 'img');
+                el.src = item.url;
+                if (item.video) {
+                    el.autoplay = el.loop = el.muted = el.playsInline = true;
+                    el.controls = true;
+                }
+                el.style.display = 'block';
+                el.style.maxWidth = '300px';
+                li.append(el);
+            });
         };
     </script>
 </body>
