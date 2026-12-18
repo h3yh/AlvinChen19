@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Alvin Archive</title>
+<link rel="icon" type="image/png" href="alvinfavicon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Open+Sans:wght@400;600&display=swap">
 <style>
   * { box-sizing: border-box; }
@@ -191,7 +192,6 @@
     async function loadMore() {
       if (loading || !more) return;
       loading = true;
-      status.textContent = '';
       try {
         const res = await fetch(SERVER + '/history?channel=2' + (oldest ? '&before=' + oldest : ''));
         if (!res.ok) throw new Error('bad response');
