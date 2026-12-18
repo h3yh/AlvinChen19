@@ -28,6 +28,9 @@ function channelFor(req) {
   return req.query.channel === '2' ? process.env.CHANNEL_ID_2 : process.env.CHANNEL_ID;
 }
 
+// health check: lets a pinging service keep the bot awake
+app.get('/', (req, res) => res.send('ok'));
+
 // live stream: only new messages from now on
 app.get('/messages', (req, res) => {
   res.writeHead(200, {
@@ -42,6 +45,7 @@ app.get('/messages', (req, res) => {
 // history: 50 messages at a time, newest first. Pass ?before=<message id> for older ones.
 app.get('/history', async (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
+  if (!bot.isReady()) return res.status(503).json({ error: 'Bot is still starting' });
   try {
     const channel = await bot.channels.fetch(channelFor(req));
     const options = { limit: 50 };
