@@ -71,10 +71,10 @@
 
   /* Gallery: framed pictures with a caption underneath */
   #gallery {
-    list-style: none; margin: 2rem 0 4rem; padding: 0;
+    list-style: none; margin: 2rem 0 1rem; padding: 0;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 300px)); justify-content: center; gap: 2.5rem 2rem; align-items: start;
   }
-  #gallery:empty::after { content: 'Nothing on display yet.'; grid-column: 1 / -1; color: #666; }
+  #status { min-height: 2rem; margin: 0 0 3rem; text-align: center; color: #666; }
   #gallery li[hidden] { display: none; }
 
   /* Wooden frame hugging the picture exactly: no padding, no mat.
@@ -133,6 +133,7 @@
   <main class="wrap">
     <div class="results" id="resultsBar" hidden><p id="results" aria-live="polite"></p></div>
     <ul id="gallery"></ul>
+    <p id="status" aria-live="polite"></p>
   </main>
 
   <script>
@@ -140,18 +141,19 @@
     const gallery = document.getElementById('gallery');
     const searchBox = document.getElementById('search');
 
-    new EventSource(SERVER + '/messages?channel=2').onmessage = e => {
-      const { id, user, text, media = [] } = JSON.parse(e.data);
+    // when a picture or GIF is attached, its pasted link is hidden and the description is kept
+    const mediaLink = /cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|giphy\.com|\.(png|jpe?g|gif|webp|mp4|webm|mov)(\?|$)/i;
+
+    function render(data, atTop) {
+      const { id, user, text, media = [] } = data;
       let li = document.getElementById(id);
       if (!li) {
         li = document.createElement('li');
         li.id = id;
-        gallery.append(li);
+        atTop ? gallery.prepend(li) : gallery.append(li);
       }
       li.replaceChildren();
 
-      // when a picture or GIF is attached, hide its pasted link and keep the description
-      const mediaLink = /cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|giphy\.com|\.(png|jpe?g|gif|webp|mp4|webm|mov)(\?|$)/i;
       const words = media.length
         ? text.replace(/https?:\/\/\S+/g, url => mediaLink.test(url) ? '' : url)
               .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
@@ -180,6 +182,44 @@
       credit.textContent = 'Shared by ' + user;
 
       li.append(...frames, title, credit);
+    }
+
+    // newest first; scrolling down loads the next 50 older messages
+    const status = document.getElementById('status');
+    let oldest = null, more = true, loading = false;
+
+    async function loadMore() {
+      if (loading || !more) return;
+      loading = true;
+      status.textContent = 'Loading\u2026';
+      try {
+        const res = await fetch(SERVER + '/history?channel=2' + (oldest ? '&before=' + oldest : ''));
+        if (!res.ok) throw new Error('bad response');
+        const page = await res.json();
+        page.messages.forEach(m => render(m, false));
+        if (page.messages.length) oldest = page.messages[page.messages.length - 1].id;
+        more = page.more;
+        applyFilter();
+        status.textContent = gallery.children.length ? '' : 'Nothing on display yet.';
+        loading = false;
+        // if the page still isn't full, keep going
+        requestAnimationFrame(() => {
+          if (more && status.getBoundingClientRect().top < window.innerHeight + 800) loadMore();
+        });
+      } catch (err) {
+        loading = false;
+        status.textContent = 'Couldn\u2019t reach the server. Trying again\u2026';
+        setTimeout(loadMore, 5000);
+      }
+    }
+
+    new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting) loadMore();
+    }, { rootMargin: '800px' }).observe(status);
+
+    // live: new messages appear at the top
+    new EventSource(SERVER + '/messages?channel=2').onmessage = e => {
+      render(JSON.parse(e.data), true);
       applyFilter();
     };
 
