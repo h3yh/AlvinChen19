@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,5 +8,19 @@
 <body>
     <h1>Welcome to My Website!</h1>
     <p>This is my first website built with VS Code.</p>
+
+    <h2>Messages from Discord</h2>
+    <ul id="chat"></ul>
+
+    <script>
+        const SERVER = 'https://alvinchen19.onrender.com';
+
+        new EventSource(SERVER + '/messages').onmessage = e => {
+            const { user, text } = JSON.parse(e.data);
+            const li = document.createElement('li');
+            li.textContent = `${user}: ${text}`;
+            document.getElementById('chat').append(li);
+        };
+    </script>
 </body>
 </html>
