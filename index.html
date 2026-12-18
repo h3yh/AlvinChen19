@@ -3,42 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Alvin Archive</title>
+    <title>My First Website</title>
 </head>
 <body>
     <h1>Welcome to My Website!</h1>
-    <p>This website catelogs all AlvinChen19 media similar to The aqeeb Museum. It also sends the live amount of towers completed by the macro.</p>
+    <p>This is my first website built with VS Code.</p>
 
     <h2>Messages from Discord</h2>
     <ul id="chat"></ul>
 
+    <h2>Second channel</h2>
+    <ul id="chat2"></ul>
+
     <script>
         const SERVER = 'https://alvinchen19.onrender.com';
 
-        new EventSource(SERVER + '/messages').onmessage = e => {
-            const { id, user, text, media = [] } = JSON.parse(e.data);
-            let li = document.getElementById(id);
-            if (!li) {
-                li = document.createElement('li');
-                li.id = id;
-                document.getElementById('chat').append(li);
-            }
-
-            const onlyLink = media.length && /^https?:\/\/\S+$/.test(text);
-            li.textContent = `${user}: ${onlyLink ? '' : text}`;
-
-            media.forEach(item => {
-                const el = document.createElement(item.video ? 'video' : 'img');
-                el.src = item.url;
-                if (item.video) {
-                    el.autoplay = el.loop = el.muted = el.playsInline = true;
-                    el.controls = true;
+        function listen(path, listId) {
+            new EventSource(SERVER + path).onmessage = e => {
+                const { id, user, text, media = [] } = JSON.parse(e.data);
+                let li = document.getElementById(id);
+                if (!li) {
+                    li = document.createElement('li');
+                    li.id = id;
+                    document.getElementById(listId).append(li);
                 }
-                el.style.display = 'block';
-                el.style.maxWidth = '300px';
-                li.append(el);
-            });
-        };
+
+                const onlyLink = media.length && /^https?:\/\/\S+$/.test(text);
+                li.textContent = `${user}: ${onlyLink ? '' : text}`;
+
+                media.forEach(item => {
+                    const el = document.createElement(item.video ? 'video' : 'img');
+                    el.src = item.url;
+                    if (item.video) {
+                        el.autoplay = el.loop = el.muted = el.playsInline = true;
+                        el.controls = true;
+                    }
+                    el.style.display = 'block';
+                    el.style.maxWidth = '300px';
+                    li.append(el);
+                });
+            };
+        }
+
+        listen('/messages', 'chat');
+        listen('/messages?channel=2', 'chat2');
     </script>
 </body>
 </html>
