@@ -4,7 +4,7 @@ const app = express(), viewers = new Map();
 
 const bot = new Client({ intents: [I.Guilds, I.GuildMessages, I.MessageContent] });
 
-function format(m) {
+function toData(m) {
   const media = [];
 
   m.attachments.forEach(a => {
@@ -21,33 +21,41 @@ function format(m) {
     }
   });
 
-  const data = JSON.stringify({ id: m.id, user: m.author.username, text: m.content, media });
-  return `data: ${data}\n\n`;
+  return { id: m.id, user: m.author.username, text: m.content, media };
 }
 
-app.get('/messages', async (req, res) => {
-  const id = req.query.channel === '2' ? process.env.CHANNEL_ID_2 : process.env.CHANNEL_ID;
+function channelFor(req) {
+  return req.query.channel === '2' ? process.env.CHANNEL_ID_2 : process.env.CHANNEL_ID;
+}
 
+// live stream: only new messages from now on
+app.get('/messages', (req, res) => {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Access-Control-Allow-Origin': '*'
   });
   res.flushHeaders();
-  viewers.set(res, id);
+  viewers.set(res, channelFor(req));
   req.on('close', () => viewers.delete(res));
+});
 
-  // send recent history, oldest first
+// history: 50 messages at a time, newest first. Pass ?before=<message id> for older ones.
+app.get('/history', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
   try {
-    const channel = await bot.channels.fetch(id);
-    const history = await channel.messages.fetch({ limit: 50 });
-    [...history.values()].reverse().forEach(m => res.write(format(m)));
+    const channel = await bot.channels.fetch(channelFor(req));
+    const options = { limit: 50 };
+    if (/^\d+$/.test(req.query.before || '')) options.before = req.query.before;
+    const page = await channel.messages.fetch(options);
+    res.json({ messages: [...page.values()].map(toData), more: page.size === 50 });
   } catch (err) {
     console.error('Could not load history:', err.message);
+    res.status(500).json({ error: 'Could not load messages' });
   }
 });
 
 function send(m) {
-  const line = format(m);
+  const line = `data: ${JSON.stringify(toData(m))}\n\n`;
   viewers.forEach((id, res) => {
     if (id === m.channelId) res.write(line);
   });
